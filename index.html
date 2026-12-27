@@ -438,7 +438,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .st-btn.on.ln { background: #E8EEF8; color: #2F5597; border-color: #C9D7EE; }
 .loan-big { font-size: 24px; font-weight: 800; letter-spacing: -.4px; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
 .loan-big small, .loan-card .lbl small { font-size: 12px; font-weight: 600; color: var(--faint); margin-left: 3px; }
-.st-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.st-in { background: var(--green-soft); color: var(--green); }
+.st-btn.on.in { background: var(--green-soft); color: var(--green); border-color: #CFE3D7; }
+.loan-big.in { color: var(--green); }
+.st-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .st-btn { padding: 10px 4px; border-radius: 12px; font-size: 13px; font-weight: 800; color: #5F6B64; background: #F1EEE7; border: 1px solid transparent; white-space: nowrap; }
 .st-btn.on.ok { background: var(--green-soft); color: var(--green); border-color: #CFE3D7; }
 .st-btn.on.ex { background: var(--gray-soft); color: var(--gray); border-color: #D8DDDA; }
@@ -550,7 +553,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   // v2.2: 테마 12종 + 이전 자동 분류값(구독·카페·교통·생활·쇼핑)을 테마로 옮기는 별칭표
   var THEME_LIST = ['식비', '카페·간식', '생활용품', '교통·자동차', '주거·관리비', '문화·여가', '경조사', '의료·건강', '의류·뷰티', '구독·통신', '여행·신혼', '기타'];
   var THEME_ALIAS = { '구독': '구독·통신', '카페': '카페·간식', '교통': '교통·자동차', '생활': '생활용품', '쇼핑': '생활용품', '식비': '식비', '기타': '기타' };
-  var STATUS_PICK = [['승인', '지출'], ['대출상환', '대출상환'], ['제외', '제외'], ['취소', '취소']];
+  var STATUS_PICK = [['승인', '지출'], ['대출상환', '대출상환'], ['수입', '수입'], ['제외', '제외'], ['취소', '취소']];
 
   var state = { tab: 'assets', month: null, data: null, who: 'all', showExcluded: false, busy: {}, confirmKw: null, loading: false, giftDir: '진석', giftFormOpen: false, confirmGiftRow: null,
     onlyUnthemed: false, stale: false, sheetRow: null, sheetBusy: false, memoDraft: null, learn: true, budgetEdit: false, settleBusy: {} };
@@ -562,7 +565,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     return '';
   }
   function isUnthemed(it) {
-    if (!it || it.status === '제외' || it.status === '취소' || it.status === '대출상환') return false;
+    if (!it || it.status === '제외' || it.status === '취소' || it.status === '대출상환' || it.status === '수입') return false;
     var th = themeOf(it.category);
     return !th || th === '기타';
   }
@@ -646,6 +649,17 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       .filter(function (c) { return c.amount !== 0; })
       .sort(function (a, b) { return b.amount - a.amount; });
     return { total: total, byWho: byWho, categories: cats, needConfirm: needConfirm, excluded: excluded, count: items.length };
+  }
+
+  // v2.5: 들어온 돈(수입) — 지출과 따로 합산 (중복여부 N 인 행만)
+  function summarizeIncome(items) {
+    var o = { total: 0, count: 0, byWho: { '진석': 0, '혜리': 0 } };
+    items.forEach(function (it) {
+      if (it.status !== '수입' || it.dup !== 'N') return;
+      o.total += it.amount; o.count++;
+      o.byWho[it.who] = (o.byWho[it.who] || 0) + it.amount;
+    });
+    return o;
   }
 
   // v2.4: 대출 상환 — 소비 지출과 따로 합산 (중복여부 N 인 행만)
@@ -881,6 +895,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     '</section>';
   }
 
+  function incomeCardHTML(items) {
+    var n = summarizeIncome(items);
+    return '<section class="card income-card" style="margin-top:12px"><div class="card-h"><h2>들어온 돈 (수입)</h2><span>알림 기준 · 지출과 별도</span></div>' +
+      '<div class="loan-big in">+' + fmtNum(n.total) + '<small>원 · ' + n.count + '건</small></div>' +
+      (n.count ? '<div class="rows"><div class="r"><span class="lbl">진석 / 혜리</span><span class="v">' + fmtNum(n.byWho['진석']) + ' / ' + fmtNum(n.byWho['혜리']) + '원</span></div></div>' : '') +
+      '</section>';
+  }
+
   function loanCardHTML(items) {
     var l = summarizeLoan(items), d = (state.data && state.data.loan) || null;
     if (!d && !l.count) return '';
@@ -931,14 +953,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 
   function itemHTML(it) {
     var st = it.status;
-    var stCls = st === '승인' ? 'st-ok' : st === '취소' ? 'st-cancel' : st === '확인필요' ? 'st-check' : st === '대출상환' ? 'st-loan' : 'st-excl';
-    var amtCls = st === '취소' ? ' refund' : (st === '제외' ? ' excl' : '');
-    var sign = st === '취소' ? '+' : (st === '제외' ? '' : '-');
+    var stCls = st === '승인' ? 'st-ok' : st === '취소' ? 'st-cancel' : st === '확인필요' ? 'st-check' : st === '대출상환' ? 'st-loan' : st === '수입' ? 'st-in' : 'st-excl';
+    var amtCls = st === '취소' || st === '수입' ? ' refund' : (st === '제외' ? ' excl' : '');
+    var sign = st === '취소' || st === '수입' ? '+' : (st === '제외' ? '' : '-');
     var busy = !!state.busy[it.row];
     var dupChip = it.dup === '의심' ? '<span class="chip chip-dup">중복의심</span>' : (it.dup === 'Y' ? '<span class="chip chip-dup">중복</span>' : '');
     var th = themeOf(it.category);
-    var thLabel = st === '대출상환' ? '대출상환' : (th ? th : '미분류');
-    var thCls = st === '대출상환' ? ' on' : !th ? ' none' : (th === '기타' ? ' etc' : ' on');
+    var thLabel = st === '대출상환' ? '대출상환' : st === '수입' ? (it.category || '수입') : (th ? th : '미분류');
+    var thCls = st === '대출상환' || st === '수입' ? ' on' : !th ? ' none' : (th === '기타' ? ' etc' : ' on');
     return '<div class="item' + (st === '제외' ? ' excl' : '') + '" data-act="open" data-row="' + it.row + '" role="button" tabindex="0">' +
       '<div class="item-top">' +
         '<div class="i-left">' +
@@ -955,7 +977,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       '</div>' +
       '<div class="i-foot">' +
         '<span class="theme-chip' + thCls + '">' + esc(thLabel) + '</span>' +
-        '<span class="i-more">' + (busy ? '저장 중…' : '테마 · 메모 · 상태 ›') + '</span>' +
+        '<span class="i-more">' + (busy ? '저장 중…' : st === '수입' ? '메모 · 상태 ›' : '테마 · 메모 · 상태 ›') + '</span>' +
       '</div>' +
     '</div>';
   }
@@ -965,7 +987,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     var d = state.data;
     var s = summarize(d.items || []);
     $('monthBar').innerHTML = monthBarHTML();
-    $('ledgerSummary').innerHTML = summaryHTML(s) + loanCardHTML(d.items || []);
+    $('ledgerSummary').innerHTML = summaryHTML(s) + incomeCardHTML(d.items || []) + loanCardHTML(d.items || []);
     $('budgetCard').innerHTML = budgetCardHTML();
     $('budgetCard').classList.toggle('hidden', !$('budgetCard').innerHTML);
     $('settleCard').innerHTML = settleCardHTML();
@@ -1201,7 +1223,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     var stBtns = STATUS_PICK.map(function (p) {
       var val = p[0], label = p[1];
       var on = st === val;
-      var cls = val === '승인' ? 'ok' : (val === '제외' ? 'ex' : val === '대출상환' ? 'ln' : 'cc');
+      var cls = val === '승인' ? 'ok' : (val === '제외' ? 'ex' : val === '대출상환' ? 'ln' : val === '수입' ? 'in' : 'cc');
       return '<button type="button" class="st-btn ' + cls + (on ? ' on' : '') + '" data-act="pickStatus" data-status="' + val + '"' + (busy ? ' disabled' : '') + '>' + label + '</button>';
     }).join('');
     var memoVal = state.memoDraft !== null && state.memoDraft !== undefined ? state.memoDraft : (it.memo || '');
@@ -1214,10 +1236,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
               '<span>' + fmtDateShort(it.date) + ' ' + esc(it.time) + '</span><span>· ' + esc(it.method || '알수없음') + '</span></div>' +
             '<div class="sheet-merchant">' + esc(it.merchant) + '</div>' +
           '</div>' +
-          '<div class="sheet-amt">' + (st === '취소' ? '+' : '') + fmtNum(it.amount) + '원</div>' +
+          '<div class="sheet-amt">' + (st === '취소' || st === '수입' ? '+' : '') + fmtNum(it.amount) + '원</div>' +
           '<button type="button" class="sheet-x" data-act="closeSheet" aria-label="닫기">✕</button>' +
         '</div>' +
-        (st === '대출상환' ? '' : '<div class="sheet-sec">' +
+        (st === '대출상환' || st === '수입' ? '' : '<div class="sheet-sec">' +
           '<div class="sheet-lbl">어느 테마로 쓰셨나요? <small>1탭 선택</small></div>' +
           '<div class="tgrid">' + chips + '</div>' +
           '<label class="learn-toggle"><input type="checkbox" id="learnChk"' + (state.learn ? ' checked' : '') + '><span>앞으로 <b>' + esc(it.merchant) + '</b> 는 자동으로 이 테마로 분류</span></label>' +
@@ -1306,7 +1328,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       if (!res || res.ok === false) { toast(errText(res), true); renderSheet(); return; }
       it.status = res.status; it.dup = res.dup; it.category = res.category || it.category;
       renderLedger();
-      toast(status === '승인' ? '지출로 바꿨어요' : status === '대출상환' ? '대출 상환으로 옮겼어요 · 지출에서 빠져요' : status === '제외' ? '제외로 바꿨어요' + (state.showExcluded ? '' : ' · 목록에서 숨겼어요') : '취소로 바꿨어요');
+      toast(status === '승인' ? '지출로 바꿨어요' : status === '대출상환' ? '대출 상환으로 옮겼어요 · 지출에서 빠져요' : status === '수입' ? '수입으로 옮겼어요 · 지출에서 빠져요' : status === '제외' ? '제외로 바꿨어요' + (state.showExcluded ? '' : ' · 목록에서 숨겼어요') : '취소로 바꿨어요');
     }).catch(function (err) {
       state.sheetBusy = false;
       if (err && err.code === 'denied') { handleErr(err); return; }
@@ -1619,7 +1641,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
         '<p class="hint">카테고리별 키워드는 시트의 <b>카테고리규칙</b> 탭에서 편집할 수 있어요.</p>' +
       '</section>' +
       '<section class="card">' +
-        '<div class="card-h"><h2>앱</h2><span>v2.4</span></div>' +
+        '<div class="card-h"><h2>앱</h2><span>v2.5</span></div>' +
         '<div class="rows"><div class="r"><span class="lbl">홈 화면에 추가</span><span class="v" style="font-weight:600;font-size:12px;color:#6B7A72;line-height:1.55">iPhone Safari: 공유 → 홈 화면에 추가<br>Galaxy Chrome: ⋮ → 홈 화면에 추가</span></div></div>' +
         '<p class="hint">접속 키를 다시 입력하면 이 브라우저에 저장된 키가 지워져요.</p>' +
         '<button class="kw-del" id="btnChangeKey" style="margin-top:8px;width:100%;text-align:center;padding:10px">접속 키 다시 입력</button>' +
