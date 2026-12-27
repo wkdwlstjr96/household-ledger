@@ -29,6 +29,7 @@
 html { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; overflow-x: clip; -webkit-text-size-adjust: 100%; }
 body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; overflow-x: clip; }
 body.sheet-open { overflow: hidden; }
+#app { touch-action: pan-y pinch-zoom; }
 img, svg { max-width: 100%; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
@@ -1684,6 +1685,49 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     if (!silent) window.scrollTo(0, 0);
   }
 
+  // 좌우 스와이프로 탭 전환: 수평 60px 이상 && 수평 > 수직 × 1.5 일 때만
+  var TAB_ORDER = ['assets', 'ledger', 'gifts', 'rules'];
+  var SWIPE_MIN = 60, SWIPE_RATIO = 1.5;
+  function swipeBlocked(el) {
+    if (document.body.classList.contains('sheet-open')) return true;
+    if (!el || !el.closest || el.closest('input, textarea, select, [contenteditable], .tabbar, .sheet-back')) return true;
+    for (var n = el; n && n.id !== 'app'; n = n.parentElement) {
+      if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+    }
+    return false;
+  }
+  function slideTab(dir) {
+    var name = TAB_ORDER[TAB_ORDER.indexOf(state.tab) + dir];
+    if (!name) return;
+    switchTab(name);
+    var v = $('view-' + name);
+    if (v.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      v.animate([{ transform: 'translateX(' + dir * 45 + '%)', opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+  }
+  function bindSwipe() {
+    var app = $('app'), st = null, opt = { passive: true };
+    app.addEventListener('touchstart', function (e) {
+      var t = e.touches[0];
+      st = e.touches.length === 1 && !swipeBlocked(e.target) ? { x: t.clientX, y: t.clientY, sy: window.scrollY, on: false } : null;
+    }, opt);
+    app.addEventListener('touchmove', function (e) {
+      if (!st) return;
+      if (e.touches.length > 1 || Math.abs(window.scrollY - st.sy) > 4) { st = null; return; }
+      if (st.on) return;
+      var dx = Math.abs(e.touches[0].clientX - st.x), dy = Math.abs(e.touches[0].clientY - st.y);
+      if (dx < 10 && dy < 10) return;
+      if (dy >= dx) st = null; else st.on = true;   // 세로로 시작한 손짓은 끝까지 무시
+    }, opt);
+    app.addEventListener('touchend', function (e) {
+      var s = st; st = null;
+      if (!s || !s.on) return;
+      var t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+      if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * SWIPE_RATIO) slideTab(dx < 0 ? 1 : -1);
+    }, opt);
+    app.addEventListener('touchcancel', function () { st = null; }, opt);
+  }
+
   var toastTimer = null;
   function toast(msg, isErr) {
     var el = $('toast');
@@ -1795,6 +1839,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       b.addEventListener('click', function () { switchTab(b.dataset.tab); });
     });
 
+    bindSwipe();
     var vl = $('view-ledger');
     vl.addEventListener('click', function (e) {
       var t = e.target.closest('[data-act]');
