@@ -348,6 +348,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .bg-total { background: var(--green-tint); border: 1px solid #DDEBE2; border-radius: 16px; padding: 12px 13px 11px; margin-bottom: 4px; }
 .bg-total-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; color: #5F6D66; font-weight: 600; flex-wrap: wrap; }
 .bg-total-top b { font-size: 15px; color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+.bg-total { cursor: pointer; }
+.bg-toggle { display: block; width: 100%; padding: 10px 0 2px; font-size: 12.5px; font-weight: 700; color: var(--sub); text-align: center; background: none; border: 0; }
+.bg-toggle b.over { color: var(--red); }
 .bg-total-sub { margin-top: 5px; font-size: 12px; color: var(--sub); font-weight: 600; }
 .bg-total-sub b { color: var(--green); font-weight: 800; }
 .bg-total-sub b.over, .bg-sub b.over { color: var(--red); }
@@ -556,7 +559,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   var STATUS_PICK = [['승인', '지출'], ['대출상환', '대출상환'], ['수입', '수입'], ['제외', '제외'], ['취소', '취소']];
 
   var state = { tab: 'assets', month: null, data: null, who: 'all', showExcluded: false, busy: {}, confirmKw: null, loading: false, giftDir: '진석', giftFormOpen: false, confirmGiftRow: null,
-    onlyUnthemed: false, stale: false, sheetRow: null, sheetBusy: false, memoDraft: null, learn: true, budgetEdit: false, settleBusy: {} };
+    onlyUnthemed: false, stale: false, sheetRow: null, sheetBusy: false, memoDraft: null, learn: true, budgetEdit: false, budgetOpen: false, settleBusy: {} };
 
   function themeOf(cat) {
     var c = String(cat == null ? '' : cat).trim();
@@ -836,7 +839,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     }).join('');
 
     el.innerHTML =
-      '<div class="sec-h"><h2>전체 자산</h2><span>' + (a.baseDate ? esc(a.baseDate) + ' 기준' : '읽기 전용') + '</span></div>' +
+      '<div class="sec-h"><h2>전체 자산</h2><span>' + (a.baseDate ? esc(fmtBaseDate(a.baseDate)) + ' 기준' : '읽기 전용') + '</span></div>' +
       '<section class="hero">' +
         '<div class="eyebrow"><span class="dot"></span>순자산 · 연금 포함</div>' +
         '<div class="big">' + bigHTML(a.netWorth, unit) + '</div>' +
@@ -1041,6 +1044,12 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     };
   }
 
+  // 시트가 날짜를 일련번호(예: 46383)로 주면 YYYY-MM-DD 로 바꿉니다.
+  function fmtBaseDate(v) {
+    var s = String(v).trim();
+    return /^\d{5}(\.\d+)?$/.test(s) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * 86400000).toISOString().slice(0, 10) : s;
+  }
+
   function pctText(p) { return p === null || p === undefined ? '—' : p.toFixed(1) + '%'; }
 
   function themeGaugeHTML(t) {
@@ -1066,16 +1075,21 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     var refLine = ref
       ? '참고 · 월예산 탭 — 수입 ' + fmtNum(ref.income) + '만 · 공동생활비 ' + fmtNum(ref.sharedLiving) + '만 · 고정비 ' + fmtNum(ref.fixed) + '만 · 여행적금 ' + fmtNum(ref.travel) + '만 · 저축률 ' + (ref.savingsRate === null ? '—' : ref.savingsRate + '%')
       : '초기 기본값 · 예산설정 탭 또는 「예산 수정」에서 바꿀 수 있어요';
-    return '<div class="card-h"><h2>이번 달 변동지출 예산</h2><button type="button" class="mini-btn" data-act="budgetEdit">예산 수정</button></div>' +
-      '<div class="bg-total">' +
+    var open = state.budgetOpen;
+    var overCount = c.themes.filter(function (t) { return t.remaining < 0; }).length;
+    var toggle = '<button type="button" class="bg-toggle" data-act="budgetToggle" aria-expanded="' + open + '">' +
+      (overCount ? '<b class="over">초과 ' + overCount + '건</b>' : '초과 없음') + ' · ' + (open ? '접기 ▲' : '펼쳐 보기 ▼') + '</button>';
+    return '<div class="card-h"><h2>이번 달 변동지출 예산</h2>' + (open ? '<button type="button" class="mini-btn" data-act="budgetEdit">예산 수정</button>' : '') + '</div>' +
+      '<div class="bg-total" data-act="budgetToggle">' +
         '<div class="bg-total-top"><span>사용 <b>' + fmtNum(c.totalSpent) + '원</b></span><span>예산 ' + fmtNum(c.totalBudget) + '원</span></div>' +
         '<div class="bg-track big"><i class="' + totalCls + '" style="width:' + totalW.toFixed(1) + '%"></i></div>' +
-        '<div class="bg-total-sub">' + (totalOver ? '초과 <b class="over">' + fmtNum(-c.totalRemaining) + '원</b>' : '남은 돈 <b>' + fmtNum(c.totalRemaining) + '원</b>') + ' · <b>' + pctText(c.totalPct) + '</b></div>' +
-      '</div>' +
+        (!open ? '' : '<div class="bg-total-sub">' + (totalOver ? '초과 <b class="over">' + fmtNum(-c.totalRemaining) + '원</b>' : '남은 돈 <b>' + fmtNum(c.totalRemaining) + '원</b>') + ' · <b>' + pctText(c.totalPct) + '</b></div>') +
+      '</div>' + toggle +
+      (!open ? '' :
       (active.length ? active.map(themeGaugeHTML).join('') : '<div class="empty flat">이 달에는 아직 테마별 지출이 없어요</div>') +
       (zero.length ? '<div class="bg-zero">아직 0원 · ' + zero.map(function (t) { return esc(t.theme) + ' ' + fmtNum(t.budget) + '원'; }).join(' · ') + '</div>' : '') +
       (c.uncCount > 0 ? '<div class="bg-unc">미분류 ' + c.uncCount + '건' + (c.uncSpent ? ' · ' + fmtNum(c.uncSpent) + '원' : '') + ' — 내역을 눌러 테마를 골라 주세요</div>' : '') +
-      '<div class="bg-ref">' + esc(refLine) + '</div>';
+      '<div class="bg-ref">' + esc(refLine) + '</div>');
   }
 
   function settleState(month) {
@@ -1794,6 +1808,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       else if (act === 'unthemed') { state.onlyUnthemed = !state.onlyUnthemed; renderLedger(); }
       else if (act === 'open') { openItemSheet(Number(t.dataset.row)); }
       else if (act === 'settle') { if (!t.disabled) doToggleSettle(t.dataset.who); }
+      else if (act === 'budgetToggle') { state.budgetOpen = !state.budgetOpen; renderLedger(); }
       else if (act === 'budgetEdit') { state.budgetEdit = true; renderSheet(); }
     });
     vl.addEventListener('change', function (e) {
