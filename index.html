@@ -90,6 +90,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .hero .big { font-size: clamp(24px, 8.2vw, 33px); font-weight: 800; letter-spacing: -.9px; margin: 8px 0 2px; font-variant-numeric: tabular-nums; line-height: 1.18; overflow-wrap: anywhere; }
 .hero .big small { font-size: clamp(14px, 4.6vw, 19px); font-weight: 700; margin-left: 2px; letter-spacing: -.2px; }
 .hero .sub { font-size: 12.5px; color: rgba(247, 244, 236, .74); margin-top: 2px; }
+.hero .sub-rows { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+.hero .sub-rows .sub { display: flex; justify-content: space-between; gap: 12px; margin-top: 0; }
+.hero .sub-rows b { color: #F7F4EC; font-weight: 700; font-variant-numeric: tabular-nums; }
 .hero .pill {
   display: inline-flex; align-items: center; gap: 5px; margin-top: 12px; padding: 5px 11px; border-radius: 999px;
   font-size: 12.5px; font-weight: 700; background: rgba(255, 255, 255, .14); color: #EAE5D8;
@@ -137,6 +140,15 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .rows .r:last-child { padding-bottom: 0; }
 .rows .r .lbl { color: #3A4A42; font-weight: 600; }
 .rows .r .v { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.ref-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line2); font-size: 12px; color: var(--faint); font-weight: 600; font-variant-numeric: tabular-nums; }
+.paysum { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.paysum > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line2); }
+.paysum > div:first-child { border-top: 0; padding-top: 0; }
+.paysum .p-name { color: #3A4A42; font-weight: 600; overflow-wrap: anywhere; }
+.paysum .p-cnt { color: var(--faint); font-size: 12px; text-align: right; }
+.paysum .p-amt { font-weight: 700; text-align: right; white-space: nowrap; }
+.paysum .p-total { border-top: 1.5px solid var(--line); padding-bottom: 0; }
+.paysum .p-total span { font-weight: 800; color: var(--green); }
 .src { font-size: 11px; color: #9AA69F; text-align: center; padding: 2px 4px 4px; line-height: 1.5; }
 
 /* month bar */
@@ -501,6 +513,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     <div id="ledgerSummary"></div>
     <section class="card budget-card" id="budgetCard"></section>
     <section class="card settle-card" id="settleCard"></section>
+    <section class="card" id="paySumCard"></section>
     <section class="card" id="chartCard"></section>
     <div class="filters" id="filters"></div>
     <div class="list-head" id="listHead"></div>
@@ -823,8 +836,18 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       var arrow = ch > 0 ? '▲' : (ch < 0 ? '▼' : '');
       var cls = ch > 0 ? 'up' : (ch < 0 ? 'down' : '');
       var lbl = String(a.changeLabel || '전월 대비').replace(/\s*증감\s*$/, '') || '전월 대비';
-      chHtml = '<div class="pill ' + cls + '">' + esc(lbl) + ' ' + arrow + ' ' + fmtAsset(Math.abs(ch), unit) + '</div>';
+      chHtml = '<div class="pill ' + cls + '">연금 포함 기준 · ' + esc(lbl) + ' ' + arrow + ' ' + fmtAsset(Math.abs(ch), unit) + '</div>';
     }
+
+    // 메인 숫자는 연금 제외 순자산 (연금 데이터가 없으면 전체 순자산으로 표시)
+    var hasPension = a.pension !== null && a.pension !== undefined && a.netWorth !== null && a.netWorth !== undefined;
+    var mainWorth = hasPension ? a.netWorth - a.pension : a.netWorth;
+    var heroSubs = hasPension
+      ? '<div class="sub-rows"><div class="sub"><span>연금 포함 총 순자산</span><b>' + fmtAsset(a.netWorth, unit) + '</b></div>' +
+        '<div class="sub"><span>연금 합계</span><b>' + fmtAsset(a.pension, unit) + '</b></div></div>'
+      : '';
+    var exclLine = a.excluding !== null && a.excluding !== undefined
+      ? '<div class="ref-line"><span>참고 · 연금·대여금 제외</span><span>' + fmtAsset(a.excluding, unit) + '</span></div>' : '';
 
     var kpi = '';
     kpi += kpiCard('현금·예금', '#2E7D5B', a.cash, unit, '');
@@ -842,16 +865,16 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     el.innerHTML =
       '<div class="sec-h"><h2>전체 자산</h2><span>' + (a.baseDate ? esc(fmtBaseDate(a.baseDate)) + ' 기준' : '읽기 전용') + '</span></div>' +
       '<section class="hero">' +
-        '<div class="eyebrow"><span class="dot"></span>순자산 · 연금 포함</div>' +
-        '<div class="big">' + bigHTML(a.netWorth, unit) + '</div>' +
-        (a.excluding !== null && a.excluding !== undefined ? '<div class="sub">연금·대여금 제외 ' + fmtAsset(a.excluding, unit) + '</div>' : '') +
+        '<div class="eyebrow"><span class="dot"></span>' + (hasPension ? '순자산 (연금 제외)' : '순자산') + '</div>' +
+        '<div class="big">' + bigHTML(mainWorth, unit) + '</div>' +
+        heroSubs +
         chHtml +
       '</section>' +
       ownersHTML(a) +
       summaryCardHTML() +
       (kpi ? '<div class="kpis">' + kpi + '</div>' : '') +
       (parts.length ? '<section class="card"><div class="card-h"><h2>자산 구성</h2><span>부채 제외 · 총 ' + fmtAssetShort(sum, unit) + '</span></div>' +
-        '<div class="stack">' + stack + '</div><div class="legend">' + legend + '</div></section>' : '') +
+        '<div class="stack">' + stack + '</div><div class="legend">' + legend + '</div>' + exclLine + '</section>' : '') +
       (extras ? '<section class="card"><div class="card-h"><h2>계좌별 상세</h2><span>주식·투자 · 연금</span></div><div class="rows">' + extras + '</div></section>' : '') +
       '<div class="src">출처 · 부부 자산관리 (메인) › ' + esc(a.title || '모바일_요약') + (a.byPerson ? ' · 자산입력 · 연금' : '') + ' · 읽기 전용</div>';
   }
@@ -943,6 +966,31 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     return head + '<div class="bars">' + bars + '</div>';
   }
 
+  // 카드별 사용 총액: 승인 행만, 총 지출과 같게 중복여부 N 인 행만
+  function summarizeMethods(items) {
+    var map = {}, total = 0, count = 0;
+    items.forEach(function (it) {
+      if (it.status !== '승인' || it.dup !== 'N') return;
+      var who = it.who || '미지정', method = String(it.method || '').trim() || '미지정', key = who + '|' + method;
+      var r = map[key] || (map[key] = { who: who, method: method, count: 0, amount: 0 });
+      r.count++; r.amount += it.amount;
+      count++; total += it.amount;
+    });
+    var rows = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.amount - a.amount; });
+    return { rows: rows, count: count, total: total };
+  }
+
+  function paySumHTML(items) {
+    var m = summarizeMethods(items);
+    function row(name, count, amount, cls) {
+      return '<div class="' + (cls || '') + '"><span class="p-name">' + esc(name) + '</span><span class="p-cnt">' + fmtNum(count) + '건</span><span class="p-amt">' + fmtNum(amount) + '원</span></div>';
+    }
+    return '<div class="card-h"><h2>카드별 사용 총액</h2><span>승인 기준</span></div>' +
+      (m.rows.length
+        ? '<div class="paysum">' + m.rows.map(function (r) { return row(r.who + ' · ' + r.method, r.count, r.amount); }).join('') + row('합계', m.count, m.total, 'p-total') + '</div>'
+        : '<div class="empty flat">이 달에는 아직 지출이 없어요</div>');
+  }
+
   function filtersHTML() {
     function seg(v, label) { return '<button class="' + (state.who === v ? 'on' : '') + '" data-act="who" data-who="' + v + '">' + label + '</button>'; }
     var pool = ((state.data && state.data.items) || []).filter(function (it) { return state.who === 'all' || it.who === state.who; });
@@ -995,6 +1043,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     $('budgetCard').innerHTML = budgetCardHTML();
     $('budgetCard').classList.toggle('hidden', !$('budgetCard').innerHTML);
     $('settleCard').innerHTML = settleCardHTML();
+    $('paySumCard').innerHTML = paySumHTML(d.items || []);
     $('chartCard').innerHTML = chartHTML(s);
     $('filters').innerHTML = filtersHTML();
 
@@ -1143,7 +1192,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       '<div class="divider"></div>' +
       '<div class="card-h"><h2>최근 6개월 순자산 · 지출</h2><span>월별기록 · 지출내역</span></div>' +
       trendSVG(tr) +
-      '<div class="tlegend"><span><i class="tl-dot"></i>순자산(만원)</span><span><i class="tl-bar"></i>지출(만원)</span><span class="tl-note">기록 없는 달은 비움</span></div>' +
+      '<div class="tlegend"><span><i class="tl-dot"></i>순자산·연금 포함(만원)</span><span><i class="tl-bar"></i>지출(만원)</span><span class="tl-note">기록 없는 달은 비움</span></div>' +
     '</section>';
   }
 
