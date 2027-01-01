@@ -288,26 +288,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .g-chip.late { background: var(--red-soft); color: var(--red); }
 .g-chip.offw { background: #EEF0EE; color: #7A857E; }
 
-/* rules */
-.rule-desc { font-size: 12.5px; color: #5F6D66; line-height: 1.65; margin: 0; }
-.rule-desc b { color: var(--green); }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.tag { font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: #F4F1EA; color: #3A4A42; display: inline-flex; align-items: center; gap: 6px; }
-.tag.key { background: var(--green-soft); color: var(--green); }
-.tag.trigger { background: #FFF3D6; color: var(--amber); }
+/* divider */
 .divider { height: 1px; background: var(--line2); margin: 14px 0; }
-.kw-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #F3EEE5; }
-.kw-row:first-child { border-top: 0; padding-top: 0; }
-.kw-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.kw-memo { font-size: 11px; color: var(--faint); }
-.kw-del { font-size: 11.5px; font-weight: 700; color: #98A39C; padding: 6px 11px; border-radius: 999px; background: #F4F1EA; flex: none; }
-.kw-del.confirm { background: var(--red-soft); color: var(--red); }
-.kw-form { display: flex; gap: 8px; margin-top: 12px; }
-.kw-input { flex: 1; min-width: 0; border: 1px solid #E3DCCF; border-radius: 12px; padding: 10px 12px; font-size: 14px; background: #FCFBF8; outline: none; }
-.kw-input:focus { border-color: var(--green-2); box-shadow: 0 0 0 3px rgba(46, 125, 91, .12); }
-.kw-add { padding: 0 16px; border-radius: 12px; background: var(--green); color: #fff; font-weight: 800; font-size: 13.5px; flex: none; }
-.hint { font-size: 11.5px; color: var(--faint); margin: 10px 0 0; line-height: 1.55; }
-.hint b { color: #5F6D66; }
 
 /* v2.9 투자 성과 · 결산 보고서 */
 .perf { padding: 11px 0; border-top: 1px solid var(--line2); font-variant-numeric: tabular-nums; }
@@ -542,8 +524,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 
   <main id="view-gifts" class="view hidden"></main>
 
-  <main id="view-rules" class="view hidden"></main>
-
   <main id="view-reports" class="view hidden"></main>
 
   <nav class="tabbar" id="tabbar" aria-label="탭">
@@ -558,10 +538,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     <button class="tab" data-tab="gifts">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/><path d="M12 8v13"/><path d="M12 8c-1.4 0-4-1-4-3 0-1.1.9-2 2-2 1.6 0 2 2.2 2 5z"/><path d="M12 8c1.4 0 4-1 4-3 0-1.1-.9-2-2-2-1.6 0-2 2.2-2 5z"/></svg>
       <span>증여</span>
-    </button>
-    <button class="tab" data-tab="rules">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
-      <span>규칙</span>
     </button>
     <button class="tab" data-tab="reports">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 17v-4M12 17V8M16 17v-6"/></svg>
@@ -598,7 +574,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   var THEME_ALIAS = { '구독': '구독·통신', '카페': '카페·간식', '교통': '교통·자동차', '생활': '생활용품', '쇼핑': '생활용품', '식비': '식비', '기타': '기타' };
   var STATUS_PICK = [['승인', '지출'], ['대출상환', '대출상환'], ['수입', '수입'], ['제외', '제외'], ['취소', '취소']];
 
-  var state = { tab: 'assets', month: null, data: null, who: 'all', showExcluded: false, busy: {}, confirmKw: null, loading: false, giftDir: '진석', giftFormOpen: false, confirmGiftRow: null,
+  var state = { tab: 'assets', month: null, data: null, who: 'all', showExcluded: false, busy: {}, loading: false, giftDir: '진석', giftFormOpen: false, confirmGiftRow: null,
     onlyUnthemed: false, stale: false, sheetRow: null, sheetBusy: false, memoDraft: null, learn: true, budgetEdit: false, budgetOpen: false, settleBusy: {} };
 
   function themeOf(cat) {
@@ -1740,44 +1716,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     });
   }
 
-  // ====== 규칙 ======
-  function renderRules() {
-    if (!state.data) return;
-    var el = $('view-rules');
-    var r = state.data.rules || {};
-    var trig = (r.triggers || []).map(function (t) { return '<span class="tag trigger">' + esc(t) + '</span>'; }).join('');
-    var rows = (r.exclude || []).map(function (x) {
-      var k = x.keyword, conf = state.confirmKw === k;
-      return '<div class="kw-row"><div class="kw-main"><span class="tag key">' + esc(k) + '</span>' +
-        (x.memo ? '<span class="kw-memo">' + esc(x.memo) + '</span>' : '') + '</div>' +
-        '<button class="kw-del' + (conf ? ' confirm' : '') + '" data-act="kwDel" data-kw="' + esc(k) + '">' + (conf ? '삭제 확인' : '삭제') + '</button></div>';
-    }).join('');
-    var cats = (r.categories || []).map(function (c) { return '<span class="tag">' + esc(c) + '</span>'; }).join('');
-
-    el.innerHTML =
-      '<div class="sec-h"><h2>규칙</h2><span>자동 분류 설정</span></div>' +
-      '<section class="card">' +
-        '<div class="card-h"><h2>내부 이체 자동 제외</h2><span>제외규칙 탭</span></div>' +
-        '<p class="rule-desc">원문에 아래 표현이 있고, <b>키워드</b>가 함께 들어 있으면 결제가 아닌 부부 사이 돈 이동으로 보고 <b>제외</b>로 자동 분류해요. 메모가 <b>노이즈(비결제)</b>인 키워드(출석·적립금·모으기 등)는 이체 표현이 없어도 광고·안내 알림을 제외해요. 제외된 내역은 합계·차트에서 빠지고 목록에만 남아요. 키워드는 띄어쓰기·가운뎃점을 무시하고 찾아요(예: 생활비 통장 ↔ 생활비통장).</p>' +
-        '<div class="tags">' + trig + '</div>' +
-        '<div class="divider"></div>' +
-        '<div class="kw-list">' + rows + '</div>' +
-        '<form id="kwForm" class="kw-form" autocomplete="off"><input id="kwInput" class="kw-input" type="text" maxlength="30" placeholder="키워드 추가 (예: 혜리풀네임, 신한주거래통장)" autocomplete="off"><button class="kw-add" type="submit">추가</button></form>' +
-        '<p class="hint">추가한 키워드는 다음 알림부터 적용돼요. 이미 저장된 내역은 가계부 탭에서 직접 바꿀 수 있어요.</p>' +
-      '</section>' +
-      '<section class="card">' +
-        '<div class="card-h"><h2>카테고리</h2><span>지출내역 분류</span></div>' +
-        '<div class="tags">' + cats + '</div>' +
-        '<p class="hint">카테고리별 키워드는 시트의 <b>카테고리규칙</b> 탭에서 편집할 수 있어요.</p>' +
-      '</section>' +
-      '<section class="card">' +
-        '<div class="card-h"><h2>앱</h2><span>v2.5</span></div>' +
-        '<div class="rows"><div class="r"><span class="lbl">홈 화면에 추가</span><span class="v" style="font-weight:600;font-size:12px;color:#6B7A72;line-height:1.55">iPhone Safari: 공유 → 홈 화면에 추가<br>Galaxy Chrome: ⋮ → 홈 화면에 추가</span></div></div>' +
-        '<p class="hint">접속 키를 다시 입력하면 이 브라우저에 저장된 키가 지워져요.</p>' +
-        '<button class="kw-del" id="btnChangeKey" style="margin-top:8px;width:100%;text-align:center;padding:10px">접속 키 다시 입력</button>' +
-      '</section>';
-  }
-
   // ====== 탭·토스트·로딩 ======
   function renderAll() {
     if (!state.data) return;
@@ -1786,13 +1724,12 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     renderAssets();
     renderLedger();
     renderGifts();
-    renderRules();
     renderReports();
   }
 
   function switchTab(name, silent) {
     state.tab = name;
-    ['assets', 'ledger', 'gifts', 'rules', 'reports'].forEach(function (t) {
+    ['assets', 'ledger', 'gifts', 'reports'].forEach(function (t) {
       var v = $('view-' + t);
       if (v) v.classList.toggle('hidden', t !== name);
     });
@@ -1802,7 +1739,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   }
 
   // 좌우 스와이프로 탭 전환: 수평 60px 이상 && 수평 > 수직 × 1.5 일 때만
-  var TAB_ORDER = ['assets', 'ledger', 'gifts', 'rules', 'reports'];
+  var TAB_ORDER = ['assets', 'ledger', 'gifts', 'reports'];
   var SWIPE_MIN = 60, SWIPE_RATIO = 1.5;
   function swipeBlocked(el) {
     if (document.body.classList.contains('sheet-open')) return true;
@@ -1903,8 +1840,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     if (e === 'denied') return '접속 키가 맞지 않아요.';
     if (e === 'stale') return '최신 내용을 불러온 뒤 다시 눌러 주세요.';
     if (e === 'bad_row') return '시트에서 행을 찾지 못했어요. 새로고침해 주세요.';
-    if (e === 'duplicate_keyword') return '이미 있는 키워드예요.';
-    if (e === 'empty_keyword') return '키워드를 입력해 주세요.';
     if (e === 'bad_theme') return '테마를 확인해 주세요.';
     if (e === 'bad_status') return '상태를 확인해 주세요.';
     if (e === 'bad_budget') return '예산 금액을 확인해 주세요.';
@@ -1912,39 +1847,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     if (e === 'bad_person') return '이름을 확인해 주세요.';
     if (e === 'empty_merchant') return '가맹점 이름이 없어 자동 분류를 기억할 수 없어요.';
     return '저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
-  }
-
-  function doAddKeyword(kw) {
-    kw = String(kw || '').trim();
-    if (!kw) { toast('키워드를 입력해 주세요.', true); return; }
-    api('addExclude', { keyword: kw }).then(function (res) {
-      if (!res || res.ok === false) { toast(errText(res), true); return; }
-      state.data.rules.exclude = res.exclude;
-      state.confirmKw = null;
-      renderRules();
-      toast("'" + kw + "' 키워드를 추가했어요");
-    }).catch(function () { toast('추가하지 못했어요. 잠시 후 다시 시도해 주세요.', true); });
-  }
-
-  var confirmTimer = null;
-  function doRemoveKeyword(kw) {
-    if (state.confirmKw !== kw) {
-      state.confirmKw = kw;
-      renderRules();
-      clearTimeout(confirmTimer);
-      confirmTimer = setTimeout(function () {
-        if (state.confirmKw === kw) { state.confirmKw = null; renderRules(); }
-      }, 3500);
-      return;
-    }
-    clearTimeout(confirmTimer);
-    state.confirmKw = null;
-    api('removeExclude', { keyword: kw }).then(function (res) {
-      if (!res || res.ok === false) { toast(errText(res), true); renderRules(); return; }
-      state.data.rules.exclude = res.exclude;
-      renderRules();
-      toast("'" + kw + "' 키워드를 삭제했어요");
-    }).catch(function () { toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.', true); renderRules(); });
   }
 
   // ====== 이벤트 ======
@@ -2011,25 +1913,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       if (e.key === 'Escape') {
         if (state.sheetRow) closeItemSheet();
         else if (state.budgetEdit) { state.budgetEdit = false; renderSheet(); }
-      }
-    });
-
-    var vr = $('view-rules');
-    vr.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-act]');
-      if (t && t.dataset.act === 'kwDel') { doRemoveKeyword(t.dataset.kw); return; }
-      if (e.target.closest('#btnChangeKey')) {
-        clearKey();
-        state.data = null;
-        if (DEMO) { toast('미리보기에서는 접속 키가 필요 없어요'); return; }
-        showGate('');
-      }
-    });
-    vr.addEventListener('submit', function (e) {
-      if (e.target && e.target.id === 'kwForm') {
-        e.preventDefault();
-        var input = $('kwInput');
-        doAddKeyword(input ? input.value : '');
       }
     });
 
