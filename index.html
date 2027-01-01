@@ -303,6 +303,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .perf .pf-g b { color: var(--ink); font-weight: 700; white-space: nowrap; }
 .perf-total { border-top: 1.5px solid var(--line); }
 .perf-note { margin-top: 8px; font-size: 11.5px; line-height: 1.55; color: var(--faint); }
+.sum3 { padding: 8px; font-size: 12.5px; font-weight: 600; line-height: 1.5; letter-spacing: -.02em; color: #3A4A42; font-variant-numeric: tabular-nums; }
+.sum3 p { margin: 0; padding: 7px 9px; border-radius: 12px; }
+.sum3 span { display: inline-block; max-width: 100%; }
+.sum3 b { font-weight: 800; color: var(--ink); }
+.sum3 .over { background: var(--red-soft); }
+.sum3 .over b { color: var(--red); }
+.sum3 .under { background: var(--green-soft); }
+.sum3 .under b { color: var(--green); }
 .rep { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .rep th, .rep td { padding: 9px 0; border-top: 1px solid var(--line2); vertical-align: top; }
 .rep tr:first-child th, .rep tr:first-child td { border-top: 0; padding-top: 0; }
@@ -844,11 +852,38 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
         }).join('') + '</tbody></table></section>';
     }).join('');
   }
+  // v2.11: 최신 월간결산 행의 핵심 3줄 (열은 헤더 이름으로 찾음)
+  function reportNum(v) {
+    var t = String(v == null ? '' : v).replace(/[\s,원]/g, '').replace(/^[−–]/, '-');
+    return /^[+-]?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+  }
+  function reportMan(n) {
+    var a = Math.round(Math.abs(n) / 10000), eok = Math.floor(a / 10000), man = a % 10000;
+    return (n < 0 && a ? '-' : '') + (eok ? fmtNum(eok) + '억' + (man ? ' ' + fmtNum(man) + '만' : '') : fmtNum(man) + '만');
+  }
+  function reportSummaryHTML(t) {
+    var row = t.rows.reduce(function (m, r) { return !m || String(r[0]) >= String(m[0]) ? r : m; }, null) || [];
+    function val(name) {
+      for (var i = 0; i < t.headers.length; i++) {
+        var h = String(t.headers[i]).replace(/\s/g, '');
+        if (h.indexOf(name) === 0 && !/[가-힣]/.test(h.charAt(name.length))) return reportNum(row[i]);
+      }
+      return null;
+    }
+    function won(n) { return n === null ? '—' : fmtNum(n) + '원'; }
+    function man(n) { return n === null ? '—' : reportMan(n) + ' 원'; }
+    var limit = val('생활비한도'), diff = val('한도대비');
+    var diffText = diff === null ? '—' : diff > 0 ? '+' + won(diff) + ' 초과' : diff < 0 ? '−' + won(-diff) + ' 여유' : '0원';
+    return '<section class="card sum3">' +
+      '<p class="' + (diff === null ? '' : diff > 0 ? 'over' : 'under') + '"><span>생활비 <b>' + won(val('생활비')) + '</b> ·&nbsp;</span><span>한도 ' + (limit === null ? '—' : reportMan(limit)) + ' 대비 <b>' + diffText + '</b></span></p>' +
+      '<p><span>총수입 <b>' + won(val('총수입')) + '</b> ·&nbsp;</span><span>총지출 <b>' + won(val('총지출')) + '</b></span></p>' +
+      '<p><span>순자산 <b>' + man(val('순자산(연금포함')) + '</b>&nbsp;</span><span>(연금 제외 ' + man(val('순자산(연금제외')) + ')</span></p></section>';
+  }
   function renderReports() {
     var s = state.data && state.data.settleReport;
     var head = '<div class="sec-h"><h2>결산 보고서</h2><span>읽기 전용</span></div>';
     var body = s && s.ok ? reportTablesHTML('월간결산', s.monthly) + reportTablesHTML('연간결산', s.yearly) : '';
-    $('view-reports').innerHTML = head + (body || '<div class="empty"><b>결산 보고서를 불러오지 못했어요</b>잠시 후 새로고침해 주세요.</div>');
+    $('view-reports').innerHTML = head + (body ? reportSummaryHTML(s.monthly) + body : '<div class="empty"><b>결산 보고서를 불러오지 못했어요</b>잠시 후 새로고침해 주세요.</div>');
   }
 
   function renderAssets() {
