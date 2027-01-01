@@ -231,6 +231,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .owner-net { margin-top: 6px; font-size: clamp(15px, 4.6vw, 19px); font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .owner-net small { font-size: 12px; font-weight: 700; margin-left: 2px; letter-spacing: 0; color: var(--sub); }
 .owner-cap { font-size: 11px; color: var(--sub); font-weight: 600; margin-top: 2px; }
+.owner-cap span { display: inline-block; }
 .owner-rows { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #D3E3D9; display: flex; flex-direction: column; gap: 5px; }
 .owner.h .owner-rows { border-top-color: #F0D6CB; }
 .orow { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 11.5px; }
@@ -332,6 +333,27 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .rep tr:last-child th, .rep tr:last-child td { padding-bottom: 0; }
 .rep th { width: 52%; padding-right: 12px; text-align: left; font-weight: 600; color: #3A4A42; word-break: keep-all; }
 .rep td { text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+.rep .grp th { width: auto; padding: 18px 0 7px; border-top: 0; font-size: 12px; font-weight: 800; color: var(--green); }
+.rep .grp:first-child th { padding-top: 2px; }
+.rep .grp + tr > * { border-top: 1px solid #D9E5DC; }
+.rep .op { display: inline-block; width: 15px; font-weight: 800; color: var(--sub); }
+.rep small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--sub); }
+.rep .eq th, .rep .eq td { font-size: 15.5px; font-weight: 800; color: var(--ink); }
+.rep .strong td { font-size: 15px; font-weight: 800; }
+.rep .lim td { padding-top: 2px; border-top: 0; text-align: left; }
+.lim-track { position: relative; margin-bottom: 25px; }
+.lim-track .bar-track { display: flex; height: 10px; }
+.lim-track .bar-fill { border-radius: 0; }
+.lim-track .over { background: var(--red); }
+.lim-tick { position: absolute; font-style: normal; top: -3px; width: 2px; height: 16px; margin-left: -1px; background: var(--ink); }
+.lim-tick span { position: absolute; top: 17px; right: 0; font-size: 11.5px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+.lim-tick.l span { right: auto; left: 0; }
+.lim-txt { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 13px; font-weight: 800; }
+.lim-txt .over { color: var(--red); }
+.lim-txt .under { color: var(--green); }
+.rep .memo td { padding: 7px 0 0; text-align: left; }
+.rep ul { margin: 0; padding-left: 16px; font-size: 12.5px; font-weight: 600; line-height: 1.55; color: #3A4A42; word-break: keep-all; }
+.rep li + li { margin-top: 3px; }
 .rep td.long { font-size: 12px; font-weight: 600; line-height: 1.55; text-align: left; word-break: keep-all; }
 
 /* tabbar */
@@ -784,16 +806,20 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     var all = ['진석', '혜리', '공동'];
     var have = all.filter(function (p) { return bp[p]; });
     if (!have.length) return '';
+    // v2.13: 큰 숫자·비중은 연금 제외 기준 (연금이 없는 명의는 그대로)
+    function pen(o) { return Number(o.pension) || 0; }
+    function netOf(p) { return (Number(bp[p].net) || 0) - pen(bp[p]); }
+    function totalOf(p) { return (Number(bp[p].total) || 0) - pen(bp[p]); }
     var sumNet = 0, sumTotal = 0;
     have.forEach(function (p) {
-      var n = Number(bp[p].net) || 0, t = Number(bp[p].total) || 0;
+      var n = netOf(p), t = totalOf(p);
       if (n > 0) sumNet += n;
       if (t > 0) sumTotal += t;
     });
     var useNet = sumNet > 0;
     var base = useNet ? sumNet : sumTotal;
     function shareOf(p) {
-      var v = useNet ? (Number(bp[p].net) || 0) : (Number(bp[p].total) || 0);
+      var v = useNet ? netOf(p) : totalOf(p);
       if (base <= 0 || v <= 0) return 0;
       return v / base * 100;
     }
@@ -819,8 +845,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       return '<div class="owner ' + cls + '">' +
         '<div class="owner-head"><span class="owner-name"><i class="wdot ' + (p === '혜리' ? 'h' : 'j') + '"></i>' + esc(p) + '</span>' +
           '<span class="owner-pct">' + shareOf(p).toFixed(1) + '%</span></div>' +
-        '<div class="owner-net">' + fmtNum(o.net) + '<small>만원</small></div>' +
-        '<div class="owner-cap">총자산 ' + fmtNum(o.total) + '만원</div>' +
+        '<div class="owner-net">' + fmtNum(netOf(p)) + '<small>만원</small></div>' +
+        (pen(o) ? '<div class="owner-cap">(연금 포함 ' + fmtNum(o.net) + '만원)</div>' : '') +
+        '<div class="owner-cap"><span>총자산 ' + fmtNum(totalOf(p)) + '만원</span>' + (pen(o) ? ' <span>(연금 포함 ' + fmtNum(o.total) + '만원)</span>' : '') + '</div>' +
         '<div class="owner-rows">' + rows + '</div>' +
       '</div>';
     }
@@ -829,7 +856,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     var miss = (a.byPersonMissing && a.byPersonMissing.length)
       ? '<div class="owner-foot">' + esc(a.byPersonMissing.join(' · ')) + ' 탭을 읽지 못해 일부 항목이 빠져 있어요</div>' : '';
     return '<section class="card owner-card">' +
-      '<div class="card-h"><h2>진석 / 혜리 각자 얼마?</h2><span>순자산 기준 · 만원</span></div>' +
+      '<div class="card-h"><h2>진석 / 혜리 각자 얼마?</h2><span>연금 제외 순자산 · 만원</span></div>' +
       '<div class="stack owner-stack">' + bar + '</div>' +
       '<div class="owner-grid">' + boxes + '</div>' + miss +
       '</section>';
@@ -856,16 +883,80 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       '</div></section>';
   }
 
-  // v2.9: 결산 보고서 (월간결산 · 연간결산 탭 그대로, 최근 순)
-  function reportTablesHTML(title, t) {
-    return t.rows.slice().reverse().map(function (r) {
-      return '<section class="card"><div class="card-h"><h2>' + esc(r[0]) + '</h2><span>' + title + '</span></div><table class="rep"><tbody>' +
-        t.headers.map(function (h, i) {
-          if (!i || !h) return '';
-          var v = String(r[i] === undefined || r[i] === '' ? '—' : r[i]);
-          return v.length > 24 ? '<tr><td class="long" colspan="2">' + esc(h) + ' · ' + esc(v) + '</td></tr>' : '<tr><th scope="row">' + esc(h) + '</th><td>' + esc(v) + '</td></tr>';
-        }).join('') + '</tbody></table></section>';
+  // v2.13: 결산 보고서 카드 (월간결산 · 연간결산 탭, 최근 순). 열은 헤더 이름으로 찾고, 모르는 열은 '기타'에 그대로 표시
+  function reportCol(headers, name) {
+    for (var i = 0; i < headers.length; i++) {
+      var h = String(headers[i]).replace(/\s/g, '').replace(/^연말/, '');
+      if (h.indexOf(name) === 0 && !/[가-힣]/.test(h.charAt(name.length))) return i;
+    }
+    return -1;
+  }
+  function reportTitle(v) {
+    var m = /^(\d{4})-(\d{1,2})$/.exec(String(v).trim());
+    return m ? m[1] + '년 ' + Number(m[2]) + '월' : String(v).replace(/년\(/, '년 (');
+  }
+  function reportDiff(n) { return n > 0 ? '+' + fmtNum(n) + '원 초과' : n < 0 ? '−' + fmtNum(-n) + '원 여유' : '0원'; }
+  // 생활비 한도 막대: 전체 길이는 생활비와 한도 중 큰 값
+  function limitBarHTML(live, limit) {
+    var max = Math.max(live, limit), at = limit / max * 100, diff = live - limit;
+    return '<tr class="lim"><td colspan="2"><div class="lim-track"><div class="bar-track"><div class="bar-fill" style="width:' + (Math.min(live, limit) / max * 100).toFixed(1) + '%"></div>' +
+      (diff > 0 ? '<div class="bar-fill over" style="width:' + (diff / max * 100).toFixed(1) + '%"></div>' : '') + '</div>' +
+      '<i class="lim-tick' + (at < 40 ? ' l' : '') + '" style="left:' + at.toFixed(1) + '%"><span>한도 ' + reportMan(limit) + '</span></i></div>' +
+      '<div class="lim-txt"><span>한도의 ' + Math.floor(live / limit * 100) + '%</span><span class="' + (diff > 0 ? 'over' : 'under') + '">' + reportDiff(diff).replace('−', '') + '</span></div></td></tr>';
+  }
+  function reportCardHTML(title, headers, r, monthly) {
+    var used = { 0: true };
+    function cell(name) {
+      var i = reportCol(headers, name);
+      if (i < 0) return null;
+      used[i] = true;
+      var raw = String(r[i] === undefined || r[i] === '' ? '—' : r[i]);
+      return { raw: raw, n: reportNum(raw) };
+    }
+    function won(c) { return c.n === null ? esc(c.raw) : fmtNum(c.n) + '원'; }
+    function man(n) { return reportMan(n) + ' 원'; }
+    function row(label, v, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + label + '</th><td>' + v + '</td></tr>'; }
+    function wonRow(label, c, cls) { return c ? row(label, won(c), cls) : ''; }
+    function group(name, body) { return body ? '<tr class="grp"><th colspan="2" scope="colgroup">' + name + '</th></tr>' + body : ''; }
+    function num(c) { return c ? c.n : null; }
+
+    var cnt = cell('집계개월'), inc = cell('총수입'), out = cell('총지출'), wed = cell('결혼·신혼'), ins = cell('보험료');
+    var live = cell('생활비'), limit = cell('생활비한도'), diff = cell('한도대비');
+    var flow = (cnt ? row('집계 개월', cnt.n === null ? esc(cnt.raw) : fmtNum(cnt.n) + '개월') : '') + wonRow('총수입', inc) + wonRow('총지출', out);
+
+    // 총지출 − 결혼·신혼 − 보험료 = 생활비 가 맞을 때만 기호를 붙임
+    var calc = [out, wed, ins, live].every(function (c) { return c && c.n !== null && c.n >= 0; }) && out.n - wed.n - ins.n === live.n;
+    function op(s) { return calc ? '<span class="op">' + s + '</span>' : ''; }
+    var living = (calc ? wonRow(op('') + '총지출', out) : '') + wonRow(op('−') + '결혼·신혼', wed) + wonRow(op('−') + '보험료', ins) + wonRow(op('=') + '생활비', live, 'eq');
+    if (monthly && num(live) !== null && live.n >= 0 && num(limit) > 0 && num(diff) === live.n - limit.n) living += limitBarHTML(live.n, limit.n);
+    else living += wonRow('생활비 한도', limit) + (diff ? row('한도 대비', diff.n === null ? esc(diff.raw) : reportDiff(diff.n)) : '');
+
+    // 연금 제외 금액을 앞에. 총자산(연금 제외)은 두 계산이 같을 때만 파생
+    var ex = cell('순자산(연금제외'), all = cell('순자산(연금포함'), total = cell('총자산'), debt = cell('부채');
+    function manCell(c) { return c.n === null ? esc(c.raw) : man(c.n); }
+    var asset = (ex ? row('순자산 (연금 제외)', manCell(ex) + (all ? '<small>연금 포함 ' + manCell(all) + '</small>' : ''), 'strong') : all ? row('순자산 (연금 포함)', manCell(all)) : '');
+    if (total) {
+      var okTotal = [ex, all, total, debt].every(function (c) { return num(c) !== null; }) && total.n - (all.n - ex.n) === ex.n + debt.n;
+      asset += okTotal ? row('총자산', man(ex.n + debt.n) + '<small>(연금 포함 ' + man(total.n) + ')</small>') : row('총자산 (연금 포함)', manCell(total));
+    }
+    if (debt) asset += row('부채', manCell(debt));
+
+    var sig = cell('서울1주택트리거'), note = cell('비고'), memo = [];
+    if (sig && sig.raw !== '—') memo.push('서울 1주택 진입 신호: ' + sig.raw);
+    if (note && note.raw !== '—') memo = memo.concat(note.raw.split(/\s+·\s+/).filter(Boolean));
+    var memoHTML = memo.length ? '<tr class="memo"><td colspan="2"><ul>' + memo.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul></td></tr>' : '';
+
+    var etc = headers.map(function (h, i) {
+      if (used[i] || !h) return '';
+      var v = String(r[i] === undefined || r[i] === '' ? '—' : r[i]);
+      return v.length > 24 ? '<tr><td class="long" colspan="2">' + esc(h) + ' · ' + esc(v) + '</td></tr>' : row(esc(h), esc(v));
     }).join('');
+
+    return '<section class="card"><div class="card-h"><h2>' + esc(reportTitle(r[0])) + '</h2><span>' + title + '</span></div><table class="rep"><tbody>' +
+      group('들어오고 나간 돈', flow) + group('생활비', living) + group('자산', asset) + group('메모', memoHTML) + group('기타', etc) + '</tbody></table></section>';
+  }
+  function reportTablesHTML(title, t, monthly) {
+    return t.rows.slice().reverse().map(function (r) { return reportCardHTML(title, t.headers, r, monthly); }).join('');
   }
   // v2.11: 최신 월간결산 행의 핵심 3줄 (열은 헤더 이름으로 찾음)
   function reportNum(v) {
@@ -878,13 +969,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   }
   function reportSummaryHTML(t) {
     var row = t.rows.reduce(function (m, r) { return !m || String(r[0]) >= String(m[0]) ? r : m; }, null) || [];
-    function val(name) {
-      for (var i = 0; i < t.headers.length; i++) {
-        var h = String(t.headers[i]).replace(/\s/g, '');
-        if (h.indexOf(name) === 0 && !/[가-힣]/.test(h.charAt(name.length))) return reportNum(row[i]);
-      }
-      return null;
-    }
+    function val(name) { var i = reportCol(t.headers, name); return i < 0 ? null : reportNum(row[i]); }
     function won(n) { return n === null ? '—' : fmtNum(n) + '원'; }
     function man(n) { return n === null ? '—' : reportMan(n) + ' 원'; }
     var limit = val('생활비한도'), diff = val('한도대비');
@@ -892,7 +977,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     return '<section class="card sum3">' +
       '<p class="' + (diff === null ? '' : diff > 0 ? 'over' : 'under') + '"><span>생활비 <b>' + won(val('생활비')) + '</b> ·&nbsp;</span><span>한도 ' + (limit === null ? '—' : reportMan(limit)) + ' 대비 <b>' + diffText + '</b></span></p>' +
       '<p><span>총수입 <b>' + won(val('총수입')) + '</b> ·&nbsp;</span><span>총지출 <b>' + won(val('총지출')) + '</b></span></p>' +
-      '<p><span>순자산 <b>' + man(val('순자산(연금포함')) + '</b>&nbsp;</span><span>(연금 제외 ' + man(val('순자산(연금제외')) + ')</span></p></section>';
+      '<p><span>순자산 <b>' + man(val('순자산(연금제외')) + '</b>&nbsp;</span><span>(연금 포함 ' + man(val('순자산(연금포함')) + ')</span></p></section>';
   }
   // v2.12: 연간 저축 목표 (목표·배분·실적은 모두 서버 응답 값)
   function savingsGoalHTML(g) {
@@ -923,8 +1008,17 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   function renderReports() {
     var s = state.data && state.data.settleReport;
     var head = '<div class="sec-h"><h2>결산 보고서</h2><span>읽기 전용</span></div>';
-    var body = s && s.ok ? reportTablesHTML('월간결산', s.monthly) + reportTablesHTML('연간결산', s.yearly) : '';
+    var body = s && s.ok ? reportTablesHTML('월간결산', s.monthly, true) + reportTablesHTML('연간결산', s.yearly) : '';
     $('view-reports').innerHTML = head + (body ? reportSummaryHTML(s.monthly) + savingsGoalHTML(state.data.savingsGoal) + body : '<div class="empty"><b>결산 보고서를 불러오지 못했어요</b>잠시 후 새로고침해 주세요.</div>');
+  }
+
+  // v2.13: 증감을 연금 제외 기준으로 (비교 달의 연금 기록이 추이에 있고 시트 증감과 맞을 때만, 아니면 null)
+  function changeExPension(a, tr) {
+    var m = /^(\d{1,2})월/.exec(String(a.changeLabel || '').trim());
+    if (!m || !a.pension || a.netWorth === null || a.netWorth === undefined) return null;
+    var base = ((tr && tr.netWorth) || []).filter(function (x) { return x && !x.current && Number(x.month.slice(5)) === Number(m[1]) && typeof x.exPension === 'number'; }).pop();
+    if (!base || Math.abs(a.netWorth - base.value - a.change) > 1.5) return null;
+    return a.netWorth - a.pension - base.exPension;
   }
 
   function renderAssets() {
@@ -949,18 +1043,19 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 
     var chHtml = '';
     if (a.change !== null && a.change !== undefined) {
-      var ch = Number(a.change);
+      var exCh = changeExPension(a, state.data.trend);
+      var ch = exCh === null ? Number(a.change) : exCh;
       var arrow = ch > 0 ? '▲' : (ch < 0 ? '▼' : '');
       var cls = ch > 0 ? 'up' : (ch < 0 ? 'down' : '');
       var lbl = String(a.changeLabel || '전월 대비').replace(/\s*증감\s*$/, '') || '전월 대비';
-      chHtml = '<div class="pill ' + cls + '">연금 포함 기준 · ' + esc(lbl) + ' ' + arrow + ' ' + fmtAsset(Math.abs(ch), unit) + '</div>';
+      chHtml = '<div class="pill ' + cls + '">연금 ' + (exCh === null ? '포함' : '제외') + ' 기준 · ' + esc(lbl) + ' ' + arrow + ' ' + fmtAsset(Math.abs(ch), unit) + '</div>';
     }
 
     // 메인 숫자는 연금 제외 순자산 (연금 데이터가 없으면 전체 순자산으로 표시)
     var hasPension = a.pension !== null && a.pension !== undefined && a.netWorth !== null && a.netWorth !== undefined;
     var mainWorth = hasPension ? a.netWorth - a.pension : a.netWorth;
     var heroSubs = hasPension
-      ? '<div class="sub-rows"><div class="sub"><span>연금 포함 총 순자산</span><b>' + fmtAsset(a.netWorth, unit) + '</b></div>' +
+      ? '<div class="sub-rows"><div class="sub"><span>연금 포함</span><b>' + fmtAsset(a.netWorth, unit) + '</b></div>' +
         '<div class="sub"><span>연금 합계</span><b>' + fmtAsset(a.pension, unit) + '</b></div></div>'
       : '';
     var exclLine = a.excluding !== null && a.excluding !== undefined
@@ -990,7 +1085,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       ownersHTML(a) +
       summaryCardHTML() +
       (kpi ? '<div class="kpis">' + kpi + '</div>' : '') +
-      (parts.length ? '<section class="card"><div class="card-h"><h2>자산 구성</h2><span>부채 제외 · 총 ' + fmtAssetShort(sum, unit) + '</span></div>' +
+      (parts.length ? '<section class="card"><div class="card-h"><h2>자산 구성</h2><span>' + (a.pension ? '총자산 ' + fmtAssetShort(sum - a.pension, unit) + ' (연금 포함 ' + fmtAssetShort(sum, unit) + ')' : '부채 제외 · 총 ' + fmtAssetShort(sum, unit)) + '</span></div>' +
         '<div class="stack">' + stack + '</div><div class="legend">' + legend + '</div>' + exclLine + '</section>' : '') +
       investPerfHTML() +
       (extras ? '<section class="card"><div class="card-h"><h2>계좌별 상세</h2><span>주식·투자 · 연금</span></div><div class="rows">' + extras + '</div></section>' : '') +
@@ -1289,7 +1384,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     var d = state.data;
     if (!d) return '';
     var ref = (d.budget && d.budget.ref && d.budget.ref.ok) ? d.budget.ref : null;
-    var tr = d.trend || {};
+    var tr = d.trend || {}, exTr = trendExPension(tr);
     var curSpend = tr.currentSpending;
     var spendTxt = (curSpend === null || curSpend === undefined) ? '기록 없음' : (Math.round(curSpend / 10000)).toLocaleString('ko-KR') + '만원';
     var spendSub = (curSpend === null || curSpend === undefined) ? '지출내역 없음' : '지출내역 합계';
@@ -1309,11 +1404,16 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       '</div>' +
       '<div class="divider"></div>' +
       '<div class="card-h"><h2>최근 6개월 순자산 · 지출</h2><span>월별기록 · 지출내역</span></div>' +
-      trendSVG(tr) +
-      '<div class="tlegend"><span><i class="tl-dot"></i>순자산·연금 포함(만원)</span><span><i class="tl-bar"></i>지출(만원)</span><span class="tl-note">기록 없는 달은 비움</span></div>' +
+      trendSVG(exTr || tr) +
+      '<div class="tlegend"><span><i class="tl-dot"></i>순자산·연금 ' + (exTr ? '제외' : '포함') + '(만원)</span><span><i class="tl-bar"></i>지출(만원)</span><span class="tl-note">기록 없는 달은 비움</span></div>' +
     '</section>';
   }
 
+  // v2.13: 서버가 연금 제외 값을 주면 그 계열로 (없으면 null → 연금 포함 그대로)
+  function trendExPension(tr) {
+    if (!(tr.netWorth || []).some(function (x) { return x && typeof x.exPension === 'number'; })) return null;
+    return Object.assign({}, tr, { netWorth: tr.netWorth.map(function (x) { return { month: x.month, value: typeof x.exPension === 'number' ? x.exPension : null, current: x.current }; }) });
+  }
   function trendSVG(tr) {
     if (!tr || tr.ok === false || !tr.months) return '<div class="empty flat">추이를 불러오지 못했어요</div>';
     var months = tr.months || [];
