@@ -311,6 +311,21 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .sum3 .over b { color: var(--red); }
 .sum3 .under { background: var(--green-soft); }
 .sum3 .under b { color: var(--green); }
+.goal .g-big { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px; font-size: 13px; font-weight: 600; color: #3A4A42; font-variant-numeric: tabular-nums; }
+.goal .g-big b { font-size: 16px; font-weight: 800; color: var(--ink); }
+.goal .g-big .g-pct { font-size: 22px; color: var(--green); }
+.goal .bar-track { margin: 8px 0 12px; }
+.goal .g-now { padding: 11px 12px; margin-bottom: 4px; border-radius: 14px; background: var(--green-soft); }
+.goal .g-now .g-big + .g-big { margin-top: 4px; }
+.goal .g-now .bar-track { margin: 8px 0 0; background: #fff; }
+.goal .perf-note { word-break: keep-all; font-variant-numeric: tabular-nums; }
+.gtab { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gtab th, .gtab td { padding: 7px 0; border-top: 1px solid var(--line2); text-align: right; font-weight: 600; white-space: nowrap; }
+.gtab thead th { border-top: 0; padding-top: 0; font-size: 11.5px; color: var(--faint); }
+.gtab th:first-child { text-align: left; }
+.gtab .now th, .gtab .now td { color: var(--green); font-weight: 800; }
+.gtab .off td { color: var(--faint); }
+.gtab small { margin-left: 3px; font-size: 10px; font-weight: 700; color: var(--amber); }
 .rep { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .rep th, .rep td { padding: 9px 0; border-top: 1px solid var(--line2); vertical-align: top; }
 .rep tr:first-child th, .rep tr:first-child td { border-top: 0; padding-top: 0; }
@@ -879,11 +894,37 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       '<p><span>총수입 <b>' + won(val('총수입')) + '</b> ·&nbsp;</span><span>총지출 <b>' + won(val('총지출')) + '</b></span></p>' +
       '<p><span>순자산 <b>' + man(val('순자산(연금포함')) + '</b>&nbsp;</span><span>(연금 제외 ' + man(val('순자산(연금제외')) + ')</span></p></section>';
   }
+  // v2.12: 연간 저축 목표 (목표·배분·실적은 모두 서버 응답 값)
+  function savingsGoalHTML(g) {
+    if (!g || !g.ok) return '';
+    function man(n) { return n === null || n === undefined ? '—' : n === 0 ? '0' : reportMan(n); }
+    function won(n) { return man(n) + (n === 0 ? '원' : ' 원'); }
+    function pct(v) { return v === null || v === undefined ? '—' : (Math.floor(v * 1000 + 1e-6) / 10) + '%'; }
+    function bar(v) { return '<div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, Math.max(0, (v || 0) * 100)).toFixed(1) + '%"></div></div>'; }
+    function line(label, v, cls) { return '<div class="g-big"><span>' + label + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></div>'; }
+    var c = g.current, p = g.prev, notes = [];
+    if (g.remain) notes.push('남은 ' + g.remain.months + '개월 월 평균 필요액 ' + won(g.remain.perMonth));
+    if (p) notes.push('지난달(' + esc(p.month) + ') 실제 저축 ' + won(p.saved));
+    if (g.ref) notes.push(g.ref.year + '년(' + g.ref.from + '~' + g.ref.to + '월) 저축 합계 ' + won(g.ref.total) + ' · 가계부에 기록된 달만, ' + g.year + '년에 미포함');
+    if (g.dcMonthly) notes.push('참고 · 퇴직연금 DC 회사 적립 월 ' + won(g.dcMonthly) + '(별도, 합계 미포함)');
+    notes.push((g.estimated ? '월별 목표는 예상 배분 · ' : '') + esc(g.basis));
+    return '<section class="card goal" id="goalCard"><div class="card-h"><h2>' + g.year + '년 저축 목표</h2><span>' + won(g.goal) + '</span></div>' +
+      line('지금까지 모은 돈', won(g.saved)) + line('달성률', pct(g.pct), 'g-pct') + bar(g.pct) +
+      (c ? '<div class="g-now">' + line('이번 달(' + esc(c.month) + ') 넣어야 할 금액', won(c.target)) +
+        line('이번 달 넣은 돈', won(c.saved) + ' · ' + pct(c.pct)) +
+        (c.left > 0 ? line('남은 금액', won(c.left)) : '') + bar(c.pct) + '</div>' : '') +
+      '<table class="gtab"><thead><tr><th scope="col">월</th><th scope="col">목표</th><th scope="col">실제</th><th scope="col">누적</th><th scope="col">달성률</th></tr></thead><tbody>' +
+      g.months.map(function (m) {
+        return '<tr class="' + (c && m.month === c.month ? 'now' : m.saved === null ? 'off' : '') + '"><th scope="row">' + Number(m.month.slice(5)) + '월' + (m.bonus ? '<small>상여</small>' : '') + '</th><td>' +
+          man(m.target) + '</td><td>' + man(m.saved) + '</td><td>' + man(m.cum) + '</td><td>' + pct(m.pct) + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      notes.map(function (n) { return '<div class="perf-note">' + n + '</div>'; }).join('') + '</section>';
+  }
   function renderReports() {
     var s = state.data && state.data.settleReport;
     var head = '<div class="sec-h"><h2>결산 보고서</h2><span>읽기 전용</span></div>';
     var body = s && s.ok ? reportTablesHTML('월간결산', s.monthly) + reportTablesHTML('연간결산', s.yearly) : '';
-    $('view-reports').innerHTML = head + (body ? reportSummaryHTML(s.monthly) + body : '<div class="empty"><b>결산 보고서를 불러오지 못했어요</b>잠시 후 새로고침해 주세요.</div>');
+    $('view-reports').innerHTML = head + (body ? reportSummaryHTML(s.monthly) + savingsGoalHTML(state.data.savingsGoal) + body : '<div class="empty"><b>결산 보고서를 불러오지 못했어요</b>잠시 후 새로고침해 주세요.</div>');
   }
 
   function renderAssets() {
